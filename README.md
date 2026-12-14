@@ -141,11 +141,17 @@ node scripts/privacy-check.mjs
 
 ## 发布（维护者）
 
-```sh
-npm publish --access public
-```
+发布走 **GitHub Release**，本包不在 npm 上（`npm view dsh-mcp-toggles` 会 404）。
 
-`prepack` 会先跑 `scripts/validate.mjs`，清单或资源有问题时发布会中止。
+1. 改 `package.json` 的 `version`（新功能 minor，修 bug patch）；
+2. 提交：`git commit -m "chore(release): x.y.z"`；
+3. 打 annotated tag：`git tag -a vX.Y.Z -m "dsh-mcp-toggles X.Y.Z"`；
+4. 推送提交与 tag：`git push origin main --follow-tags`；
+5. GitHub → **Releases** → *Draft a new release* → 选刚推的 tag → 标题 `dsh-mcp-toggles X.Y.Z` → 正文写「新增 / 变更 / 测试」三段 → Publish。
+
+CI 会在 push 到 `main` 时跑 `npm test` 与清单校验，**先等 CI 绿了再打 tag**。
+
+`scripts/validate.mjs`（由 `prepack` 调用）只在真的产出 tarball 时才跑，发布流程本身不经过它。
 
 ## 许可
 

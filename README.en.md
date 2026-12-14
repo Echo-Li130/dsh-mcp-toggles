@@ -152,12 +152,21 @@ module table.
 
 ## Releasing (maintainers)
 
-```sh
-npm publish --access public
-```
+Releases are **GitHub Releases**; this package is not on npm (`npm view
+dsh-mcp-toggles` returns 404).
 
-`prepack` runs `scripts/validate.mjs` first, so a broken manifest or a missing
-asset stops the release.
+1. Bump `version` in `package.json` (minor for a feature, patch for a fix);
+2. Commit: `git commit -m "chore(release): x.y.z"`;
+3. Tag it: `git tag -a vX.Y.Z -m "dsh-mcp-toggles X.Y.Z"`;
+4. Push commits and the tag: `git push origin main --follow-tags`;
+5. GitHub → **Releases** → *Draft a new release* → pick the tag → title
+   `dsh-mcp-toggles X.Y.Z` → write Added / Changed / Tests → Publish.
+
+CI runs `npm test` and the manifest check on every push to `main`; wait for it to
+be green before tagging.
+
+`scripts/validate.mjs` (invoked by `prepack`) only runs when a tarball is actually
+produced, not as part of the release process.
 
 ## License
 
