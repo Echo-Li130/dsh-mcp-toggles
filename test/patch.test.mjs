@@ -100,7 +100,7 @@ test('a same-prefix row that is not the MCP client is neither listed nor togglea
   assert.deepEqual(readServers(text).servers, []);
   const edit = setDisabled(text, 'mcp-toggles', true);
   assert.equal(edit.ok, false);
-  assert.match(edit.error, /not an MCP client row/);
+  assert.match(edit.error, /not an MCP server row/);
   assert.equal(edit.text, text);
 });
 
@@ -204,4 +204,117 @@ test('a row appended later is picked up on the next read', () => {
   const disabled = setDisabled(appended, 'mcp-probe', true);
   assert.equal(disabled.ok, true);
   assert.equal(readServers(disabled.text).servers.at(-1).disabled, true);
+});
+
+/** The managed shape: a manager server row, whose fields sit under `config:`. */
+const MANAGED = `- insert:
+    - id: mcp-canva-cn
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: canva_cn
+        transport: stdio
+        command: 'C:\\Program Files\\nodejs\\node.exe'
+        args:
+          - 'E:\\work\\canva-mcp\\server\\index.mjs'
+        cwd: 'E:\\work\\canva-mcp'
+        startupTimeoutMs: 60000
+        toolCallTimeoutMs: 600000
+`;
+
+test('a managed server row is listed from its nested config', () => {
+  const { servers } = readServers(MANAGED);
+  assert.equal(servers.length, 1);
+  assert.deepEqual(servers[0], {
+    id: 'mcp-canva-cn',
+    name: 'canva_cn',
+    transport: 'stdio',
+    command: 'C:\\Program Files\\nodejs\\node.exe',
+    args: ['E:\\work\\canva-mcp\\server\\index.mjs'],
+    disabled: false,
+  });
+});
+
+test('switching a managed row toggles one line beside name and above config', () => {
+  const off = setDisabled(MANAGED, 'mcp-canva-cn', true);
+  assert.equal(off.ok, true);
+  assert.equal(off.changed, true);
+  assert.match(off.text, /    - id: mcp-canva-cn\n      disabled: true\n      name: /);
+  // everything else is byte-identical
+  assert.equal(off.text.replace('      disabled: true\n', ''), MANAGED);
+  assert.equal(readServers(off.text).servers[0].disabled, true);
+
+  const on = setDisabled(off.text, 'mcp-canva-cn', false);
+  assert.equal(on.ok, true);
+  assert.equal(on.changed, true);
+  assert.equal(on.text, MANAGED);
+});
+
+test('a managed row whose disabled is a loader expression is refused', () => {
+  const text = MANAGED.replace(
+    "      name: '@deepseek-ai/dsh-mcp-manager/server'",
+    "      name: '@deepseek-ai/dsh-mcp-manager/server'\n      disabled: !!js \"(() => true)()\"",
+  );
+  const edit = setDisabled(text, 'mcp-canva-cn', true);
+  assert.equal(edit.ok, false);
+  assert.match(edit.error, /loader expression/);
+  assert.equal(edit.text, text);
+});
+
+test('a managed row without exactly one serverName or transport is not a server', () => {
+  const noTransport = MANAGED.replace('        transport: stdio\n', '');
+  assert.deepEqual(readServers(noTransport).servers, []);
+  const twoNames = MANAGED.replace('        serverName: canva_cn\n', '        serverName: canva_cn\n        serverName: other\n');
+  assert.deepEqual(readServers(twoNames).servers, []);
+});
+
+test('a serverName declared by two rows is marked and refuses to switch', () => {
+  const dup = `- insert:
+    - id: mcp-a
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: same
+        transport: stdio
+        command: /a
+    - id: mcp-b
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: same
+        transport: stdio
+        command: /b
+`;
+  const { servers } = readServers(dup);
+  assert.equal(servers.length, 2);
+  assert.equal(servers.every((server) => server.conflict === true), true);
+  const edit = setDisabled(dup, 'mcp-a', true);
+  assert.equal(edit.ok, false);
+  assert.match(edit.error, /declared by 2 rows/);
+  assert.equal(edit.text, dup);
+});
+
+test('switching one managed row leaves its neighbour and its own config untouched', () => {
+  const two = `- insert:
+    - id: mcp-one
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: one
+        transport: stdio
+        command: /one
+    - id: other-row
+      name: "@deepseek-ai/dsh-client-ui-theme"
+      config:
+        preference: dark
+    - id: mcp-two
+      name: '@deepseek-ai/dsh-mcp-manager/server'
+      config:
+        serverName: two
+        transport: stdio
+        command: /two
+`;
+  const edit = setDisabled(two, 'mcp-one', true);
+  assert.equal(edit.ok, true);
+  assert.equal(readServers(edit.text).servers[0].disabled, true);
+  assert.equal(readServers(edit.text).servers[1].disabled, false);
+  // the plain client row in the middle keeps its text verbatim
+  assert.match(edit.text, /- id: other-row\n      name: "@deepseek-ai\/dsh-client-ui-theme"/);
+  assert.equal(readServers(edit.text).servers.length, 2);
 });

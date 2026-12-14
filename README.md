@@ -14,7 +14,7 @@
 ## 它是什么
 
 装好之后，左侧导航栏会出现 **MCP 连接器**，位置在「插件」与「自动化任务」之间；折叠成图标栏时是一个插头图标。
-页面把当前 profile 补丁里所有 `name: '@deepseek-ai/dsh-mcp-client'` 且 id 以 `mcp-` 开头的 loader 行列成卡片，每张卡片有：
+页面把当前 profile 补丁里 id 以 `mcp-` 开头、且声明了 MCP 服务器的 loader 行列成卡片。认两种行：`name: '@deepseek-ai/dsh-mcp-client'`，以及 `name: '@deepseek-ai/dsh-mcp-manager/server'`（受管服务器行，`serverName` 写在 `config:` 里）。每张卡片有：
 
 - 服务器名、行 id、传输方式与当前工具数量；
 - 一句中文功能简介（来自本插件的 `descriptions` 配置，见下一节）；
@@ -42,7 +42,8 @@
 
 1. 行写在**同一个文件**——当前 profile 的 `cordis.patch.yml`；
 2. 行 id 以 `mcp-` 开头；
-3. 是 loader 行（`name: '@deepseek-ai/dsh-mcp-client'`）。
+3. 是 loader 行，且 `name` 是 `@deepseek-ai/dsh-mcp-client` 或 `@deepseek-ai/dsh-mcp-manager/server`；
+4. 行内恰好有一个 `serverName` 和一个 `transport`（缺一个或重复都不会被当成服务器；`serverName` 被多行声明时标冲突并拒绝切换）。
 
 ```yaml
 # 加进 profile 补丁，页面十几秒内就会出现这一条

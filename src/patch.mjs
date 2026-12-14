@@ -9,8 +9,9 @@
  * Guarantees the rest of the plugin relies on:
  *   - line endings, a leading BOM, and the trailing newline survive an edit;
  *   - every byte outside the edited line is preserved verbatim;
- *   - group nodes (`name: cordis:group`), non-client `mcp-*` rows (such as this
- *     plugin's own config row) and rows whose `disabled:` is a loader
+ *   - group nodes (`name: cordis:group`), `mcp-*` rows that declare no MCP
+ *     server (such as this plugin's own config row), rows whose `serverName`
+ *     is missing or duplicated, and rows whose `disabled:` is a loader
  *     expression are reported, never silently rewritten.
  */
 
@@ -20,9 +21,21 @@ const ID_LINE_RE = /^(\s*)-\s+id:\s*/;
 const DISABLED_ANY_RE = /^\s*disabled:\s*/;
 const DISABLED_BOOL_RE = /^\s*disabled:\s*(true|false)\s*$/;
 const GROUP_RE = /name:\s*['"]?cordis:group/;
-// Only dsh-mcp-client rows are servers. The same profile file also holds this
-// plugin's own `mcp-toggles` config row, whose id happens to share the prefix.
-const CLIENT_RE = /^\s*name:\s*['"]?@deepseek-ai\/dsh-mcp-client['"]?\s*(?:#.*)?$/m;
+// Two row shapes declare an MCP server: the plain client row, and the manager's
+// server row, whose `serverName` sits one level deeper under `config:`. The same
+// profile file also holds this plugin's own `mcp-toggles` config row, whose id
+// happens to share the prefix, which is why a module whitelist is not enough on
+// its own: a matched row must also carry exactly one serverName and one transport.
+const SERVER_RE = /^\s*name:\s*['"]?@deepseek-ai\/(?:dsh-mcp-client|dsh-mcp-manager\/server)['"]?\s*(?:#.*)?$/m;
+// The nested shape is the one whose fields could be read from the wrong level,
+// so it must prove it declares exactly one server; the flat client row keeps its
+// historical tolerance (a row without `transport` was listed before too).
+const NESTED_SERVER_RE = /^\s*name:\s*['"]?@deepseek-ai\/dsh-mcp-manager\/server['"]?\s*(?:#.*)?$/m;
+const SERVER_NAME_COUNT_RE = /^\s*serverName:\s*\S+/gm;
+const TRANSPORT_COUNT_RE = /^\s*transport:\s*\S+/gm;
+
+/** How many times a single-valued key appears anywhere in a row block. */
+const countKeys = (text, pattern) => (text.match(pattern) || []).length;
 
 const isMcpRow = (id) => id.startsWith('mcp-');
 
@@ -83,7 +96,13 @@ export function parseBlock(lines, block) {
   const text = body.join('\n');
   if (GROUP_RE.test(text)) return null;
   // An `mcp-*` id alone is not enough: this plugin's own row uses that prefix.
-  if (!CLIENT_RE.test(text)) return null;
+  // A matched module name is not enough either: the row must look like one
+  // server, or the fields below would be read from the wrong nesting level.
+  if (!SERVER_RE.test(text)) return null;
+  if (NESTED_SERVER_RE.test(text)) {
+    if (countKeys(text, SERVER_NAME_COUNT_RE) !== 1) return null;
+    if (countKeys(text, TRANSPORT_COUNT_RE) !== 1) return null;
+  }
 
   const pick = (pattern) => {
     const match = text.match(pattern);
@@ -120,6 +139,13 @@ export function readServers(text) {
     const parsed = parseBlock(doc.lines, block);
     if (parsed) servers.push(parsed);
   }
+  // Two rows declaring one serverName would make a switch ambiguous: the later
+  // registration loses, and flipping one row would not do what the page implies.
+  const byName = new Map();
+  for (const server of servers) byName.set(server.name, (byName.get(server.name) ?? 0) + 1);
+  for (const server of servers) {
+    if (byName.get(server.name) > 1) server.conflict = true;
+  }
   return { ...doc, servers };
 }
 
@@ -138,8 +164,19 @@ export function setDisabled(text, id, disabled) {
   if (GROUP_RE.test(body.join('\n'))) {
     return { ok: false, changed: false, text, error: `group node, not a server: ${id}` };
   }
-  if (!CLIENT_RE.test(body.join('\n'))) {
-    return { ok: false, changed: false, text, error: `not an MCP client row: ${id}` };
+  const parsed = parseBlock(doc.lines, block);
+  if (!parsed) return { ok: false, changed: false, text, error: `not an MCP server row: ${id}` };
+
+  // Refuse a switch whose serverName another row also declares: the outcome
+  // would depend on load order rather than on this page.
+  const declared = readServers(text).servers.filter((server) => server.name === parsed.name);
+  if (declared.length > 1) {
+    return {
+      ok: false,
+      changed: false,
+      text,
+      error: `serverName "${parsed.name}" is declared by ${declared.length} rows; resolve the duplicate first`,
+    };
   }
 
   const offset = body.findIndex((line) => DISABLED_ANY_RE.test(line));

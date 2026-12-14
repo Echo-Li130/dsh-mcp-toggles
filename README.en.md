@@ -13,8 +13,8 @@ English | [中文](README.md)
 
 ## What it does
 
-Once installed, the left sidebar gains **MCP connector toggles**, between *Plugins* and *Automation tasks* (a plug glyph in the collapsed rail). It lists every
-`name: '@deepseek-ai/dsh-mcp-client'` loader row whose id starts with `mcp-` as a card with:
+Once installed, the left sidebar gains **MCP connector toggles**, between *Plugins* and *Automation tasks* (a plug glyph in the collapsed rail). It lists every loader row whose id starts
+with `mcp-` and that declares an MCP server, in either shape: `name: '@deepseek-ai/dsh-mcp-client'`, or `name: '@deepseek-ai/dsh-mcp-manager/server'` (a managed server row, which carries `serverName` under `config:`). Each card shows:
 
 - the server name, row id, transport, and current tool count;
 - a one-line intro (from this plugin's `descriptions` config — see the next section);
@@ -44,7 +44,8 @@ Three conditions must hold:
 
 1. the row lives in that **one file** — the active profile's `cordis.patch.yml`;
 2. its id starts with `mcp-`;
-3. it is a loader row (`name: '@deepseek-ai/dsh-mcp-client'`).
+3. it is a loader row whose `name` is `@deepseek-ai/dsh-mcp-client` or `@deepseek-ai/dsh-mcp-manager/server`;
+4. the row holds exactly one `serverName` and one `transport` (a row missing either, or repeating it, is not treated as a server; a `serverName` declared by more than one row is marked as a conflict and refuses to switch).
 
 ```yaml
 # add this to the profile patch and the row appears within seconds

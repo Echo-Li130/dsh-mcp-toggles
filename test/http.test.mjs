@@ -1,4 +1,4 @@
-import test from 'node:test';
+﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -107,7 +107,7 @@ test('toggle refuses an mcp-* row that is not the MCP client without echoing the
   );
   assert.equal(res.statusCode, 400);
   const body = json(res);
-  assert.match(body.error, /not an MCP client row/);
+  assert.match(body.error, /not an MCP server row/);
   assert.equal('text' in body, false);
   assert.equal(fs.readFileSync(file, 'utf8'), original);
 

@@ -10,8 +10,10 @@
  * Each listed server also carries its one-line introduction (this plugin's
  * `config.descriptions`, keyed by `serverName`) and its current tool count from
  * the harness tool registry; neither changes how a switch writes the file.
- * Only `@deepseek-ai/dsh-mcp-client` rows count as servers, so this plugin's
- * own `mcp-toggles` config row never shows up in the list.
+ * Only rows that declare an MCP server count: `@deepseek-ai/dsh-mcp-client`, or
+ * `@deepseek-ai/dsh-mcp-manager/server` with exactly one `serverName` and
+ * `transport`. This plugin's own `mcp-toggles` config row therefore never shows
+ * up in the list.
  *
  * No third-party packages: `node:` built-ins only, so the bundle installs with
  * nothing to audit. The rendering lives in `client.js`.
