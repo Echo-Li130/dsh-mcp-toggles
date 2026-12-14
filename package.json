@@ -1,6 +1,6 @@
 {
     "name":  "dsh-mcp-toggles",
-    "version":  "1.1.0",
+    "version":  "1.2.0",
     "type":  "module",
     "description":  "MCP connector switches as a sidebar panel in DeepSeek Harness: the profile\u0027s mcp-* loader rows, a one-line intro per server, and a switch that edits only that row\u0027s disabled line.",
     "keywords":  [
