@@ -3,6 +3,7 @@ node_modules/
 
 # Local backups and package output
 *.bak
+*.bak-*
 *.tmp-*
 *.tgz
 
